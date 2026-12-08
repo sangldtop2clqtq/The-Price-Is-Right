@@ -26,39 +26,50 @@ GtkWidget *pr_ui_product_image(const char *image_key) {
     gtk_widget_set_halign(container, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(container, GTK_ALIGN_CENTER);
 
+    char base_name[64] = {0};
     char clean_name[64] = {0};
     if (image_key && image_key[0]) {
-        /* Lấy basename bỏ qua folder ví dụ: "products/rice.png" -> "rice.png" */
+        /* Lấy basename bỏ qua folder ví dụ: "products/001.jpg" -> "001.jpg" */
         const char *base = strrchr(image_key, '/');
         if (base) {
             base++;
         } else {
             base = image_key;
         }
+        g_strlcpy(base_name, base, sizeof(base_name));
         g_strlcpy(clean_name, base, sizeof(clean_name));
-        /* Bỏ phần mở rộng ví dụ: .png, .svg */
+        /* Bỏ phần mở rộng ví dụ: .jpg, .png, .svg */
         char *dot = strrchr(clean_name, '.');
         if (dot) {
             *dot = '\0';
         }
     }
 
-    char res_path[128];
-    gboolean found = FALSE;
-    if (clean_name[0]) {
-        snprintf(res_path, sizeof(res_path), "/org/pricegame/images/%s.svg", clean_name);
-        found = g_resources_get_info(res_path, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL, NULL, NULL);
+    GdkPixbuf *pixbuf = NULL;
+    if (base_name[0]) {
+        char res_path[128];
+        snprintf(res_path, sizeof(res_path), "/org/pricegame/images/%s", base_name);
+        pixbuf = gdk_pixbuf_new_from_resource(res_path, NULL);
+    }
+    if (!pixbuf && clean_name[0]) {
+        static const char *const exts[] = {"jpg", "png", "svg"};
+        for (size_t i = 0; i < sizeof(exts) / sizeof(exts[0]) && !pixbuf; ++i) {
+            char res_path[128];
+            snprintf(res_path, sizeof(res_path), "/org/pricegame/images/%s.%s", clean_name, exts[i]);
+            pixbuf = gdk_pixbuf_new_from_resource(res_path, NULL);
+        }
     }
 
-    if (!found) {
-        g_strlcpy(res_path, "/org/pricegame/images/placeholder.svg", sizeof(res_path));
+    if (!pixbuf) {
+        pixbuf = gdk_pixbuf_new_from_resource("/org/pricegame/images/placeholder.svg", NULL);
     }
 
-    GdkTexture *texture = gdk_texture_new_from_resource(res_path);
-    if (texture) {
+    if (pixbuf) {
+        GdkTexture *texture = gdk_texture_new_for_pixbuf(pixbuf);
+        g_object_unref(pixbuf);
         GtkWidget *pic = gtk_picture_new_for_paintable(GDK_PAINTABLE(texture));
         g_object_unref(texture);
-        gtk_picture_set_content_fit(GTK_PICTURE(pic), GTK_CONTENT_FIT_CONTAIN);
+        gtk_picture_set_can_shrink(GTK_PICTURE(pic), TRUE);
         gtk_widget_set_size_request(pic, 120, 120);
         gtk_widget_add_css_class(pic, "product-image");
         gtk_widget_set_halign(pic, GTK_ALIGN_CENTER);

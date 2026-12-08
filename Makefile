@@ -48,7 +48,7 @@ $(BUILD)/pr_cli: tools/cli_client.c $(CLIENT) $(CLIENT_HEADERS) $(SHARED) $(HEAD
 
 GUI_RESOURCES_O = $(BUILD)/pr_resources.o
 
-GUI_RESOURCES_IMAGES = $(wildcard client/resources/images/*.svg)
+GUI_RESOURCES_IMAGES = $(wildcard client/resources/images/*.svg client/resources/images/*.jpg client/resources/images/*.png)
 
 $(GUI_RESOURCES_C): $(GUI_RESOURCES_XML) client/resources/style.css $(GUI_RESOURCES_IMAGES) | $(BUILD)
 	$(GLIB_COMPILE_RESOURCES) --target=$@ --generate-source --sourcedir=client/resources $<
@@ -60,7 +60,13 @@ $(BUILD)/pr_gui: $(GUI_SRC) $(GUI_RESOURCES_O) $(CLIENT) $(SHARED) $(HEADERS) $(
 	$(CC) $(CPPFLAGS) -Iclient/include $(CFLAGS) $(GTK4_CFLAGS) $(GUI_SRC) $(GUI_RESOURCES_O) $(CLIENT) $(SHARED) $(LDFLAGS) $(GTK4_LIBS) -lm -o $@
 
 run-gui: gui
-	./$(BUILD)/pr_gui
+	@if [ -n "$${WSL_DISTRO_NAME:-}" ]; then \
+		GSK_RENDERER="$${GSK_RENDERER:-cairo}" \
+		LIBGL_ALWAYS_SOFTWARE="$${LIBGL_ALWAYS_SOFTWARE:-1}" \
+		GDK_BACKEND="$${GDK_BACKEND:-x11}" ./$(BUILD)/pr_gui; \
+	else \
+		./$(BUILD)/pr_gui; \
+	fi
 
 
 

@@ -80,10 +80,10 @@ void pr_app_refresh_account_view(pr_app *app) {
 
     /* 1. Header username */
     if (app->lbl_account_username) {
-        char un_buf[128];
-        snprintf(un_buf, sizeof(un_buf), "TÀI KHOẢN & LỊCH SỬ ĐẤU: %s",
-                 app->state.self_username[0] ? app->state.self_username : "Khách");
-        gtk_label_set_text(GTK_LABEL(app->lbl_account_username), un_buf);
+        char *un = g_strdup_printf("TÀI KHOẢN & LỊCH SỬ ĐẤU: %s",
+                                   app->state.self_username[0] ? app->state.self_username : "Khách");
+        gtk_label_set_text(GTK_LABEL(app->lbl_account_username), un);
+        g_free(un);
     }
 
     /* 2. Thống kê */

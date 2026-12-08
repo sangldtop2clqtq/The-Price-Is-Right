@@ -66,9 +66,9 @@ int pr_ui_dispatch_network(void *context, const pr_header *h, const uint8_t *pay
                 gtk_label_set_text(GTK_LABEL(app->lbl_header_user_badge), ub);
             }
             if (app->lbl_lobby_welcome) {
-                char wb[128];
-                snprintf(wb, sizeof(wb), "Chào mừng bạn trở lại, %s!", app->state.self_username);
+                char *wb = g_strdup_printf("Chào mừng bạn trở lại, %s!", app->state.self_username);
                 gtk_label_set_text(GTK_LABEL(app->lbl_lobby_welcome), wb);
+                g_free(wb);
             }
             if (app->btn_login_submit) {
                 gtk_widget_set_sensitive(app->btn_login_submit, TRUE);
@@ -184,6 +184,7 @@ int pr_ui_dispatch_network(void *context, const pr_header *h, const uint8_t *pay
             }
         } else if (h->code == PR_GAME_STARTED) {
             pr_game_view gv;
+            pr_ui_state_reset_game(&app->state);
             app->state.in_game = true;
             if (pr_game_decode(&gv, PR_GAME_STARTED, payload, h->payload_length)) {
                 app->state.game.match_id = gv.match_id;
@@ -207,6 +208,8 @@ int pr_ui_dispatch_network(void *context, const pr_header *h, const uint8_t *pay
         } else if (h->code == PR_NEW_ROUND || h->code == PR_GAME_SNAPSHOT) {
             pr_game_view gv;
             if (pr_game_decode(&gv, h->code, payload, h->payload_length)) {
+                if (h->code == PR_GAME_SNAPSHOT && app->state.game.match_id != gv.match_id)
+                    pr_ui_state_reset_game(&app->state);
                 app->state.in_game = true;
 
                 /* Bảo tồn danh sách người chơi và tổng điểm tích lũy của các vòng trước */
@@ -294,9 +297,9 @@ int pr_ui_dispatch_network(void *context, const pr_header *h, const uint8_t *pay
                         app->state.player_guess_amounts[idx] = gv.result.scores[i].guess;
                     }
                 }
-                pr_app_refresh_result_view(app);
                 pr_app_refresh_game_view(app);
                 pr_app_show_screen(app, PR_SCREEN_ROUND_RESULT);
+                pr_app_refresh_result_view(app);
                 char msg[128], price_str[64];
                 pr_format_vnd(gv.result.actual_total, price_str, sizeof(price_str));
                 snprintf(msg, sizeof(msg), "Kết quả Vòng %u: Giá thật chính xác là %s!", gv.result.round_no, price_str);
@@ -320,8 +323,8 @@ int pr_ui_dispatch_network(void *context, const pr_header *h, const uint8_t *pay
                     snprintf(abort_msg, sizeof(abort_msg), "Trận đấu đã bị hủy bỏ (%s).", reason_str);
                     pr_app_show_notification(app, abort_msg, "error");
                 }
-                pr_app_refresh_result_view(app);
                 pr_app_show_screen(app, PR_SCREEN_FINAL_RESULT);
+                pr_app_refresh_result_view(app);
             }
         } else if (h->code == PR_GAME_SAVE_FAILED) {
             pr_game_view gv;

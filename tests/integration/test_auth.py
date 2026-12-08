@@ -326,7 +326,7 @@ class AuthTests(DatabaseTests):
     def test_schema_seed_reentrant(self):
         apply_migrations(self.url)
         apply_seeds(self.url)
-        self.assertEqual(sql(self.url, "SELECT count(*) FROM products").strip(), "30")
+        self.assertEqual(sql(self.url, "SELECT count(*) FROM products").strip(), "200")
         self.assertEqual(sql(self.url, "SELECT count(*) FROM schema_migrations WHERE version=1").strip(), "1")
 
     def test_z_cli_and_persistence_after_server_restart(self):

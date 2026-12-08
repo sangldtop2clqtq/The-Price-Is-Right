@@ -16,34 +16,36 @@ static void test_gresource_bundle(void) {
     assert(size > 100);
 
     /* 2. Kiểm tra bộ ảnh catalogue và placeholder */
-    const char *required_images[] = {
-        "/org/pricegame/images/placeholder.svg",
-        "/org/pricegame/images/milk.svg",
-        "/org/pricegame/images/rice.svg",
-        "/org/pricegame/images/coffee.svg",
-        "/org/pricegame/images/headphones.svg",
-        "/org/pricegame/images/keyboard.svg",
-        NULL
-    };
+    const char *image_dir = "/org/pricegame/images";
+    gchar **images = g_resources_enumerate_children(image_dir, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
+    assert(images != NULL && g_strv_length(images) >= 31);
+    assert(g_strv_contains((const gchar *const *)images, "placeholder.svg"));
 
-    for (int i = 0; required_images[i] != NULL; ++i) {
+    for (size_t i = 0; images[i] != NULL; ++i) {
+        gchar *path = g_strdup_printf("%s/%s", image_dir, images[i]);
         size = 0;
-        ok = g_resources_get_info(required_images[i],
+        ok = g_resources_get_info(path,
                                   G_RESOURCE_LOOKUP_FLAGS_NONE,
                                   &size, NULL, NULL);
         assert(ok && "Catalogue asset must be present in GResource");
         assert(size > 50 && "Asset content cannot be empty");
 
+        GdkPixbuf *pixbuf = gdk_pixbuf_new_from_resource(path, NULL);
+        assert(pixbuf != NULL && "Catalogue asset must decode as an image");
+        g_object_unref(pixbuf);
+
         /* Kiểm tra nội dung không chứa dữ liệu giá bí mật */
-        GBytes *bytes = g_resources_lookup_data(required_images[i],
+        GBytes *bytes = g_resources_lookup_data(path,
                                                G_RESOURCE_LOOKUP_FLAGS_NONE,
                                                NULL);
         assert(bytes != NULL);
         gconstpointer data = g_bytes_get_data(bytes, &size);
-        assert(strstr((const char *)data, "price_vnd") == NULL);
-        assert(strstr((const char *)data, "secret") == NULL);
+        assert(g_strstr_len(data, (gssize)size, "price_vnd") == NULL);
+        assert(g_strstr_len(data, (gssize)size, "secret") == NULL);
         g_bytes_unref(bytes);
+        g_free(path);
     }
+    g_strfreev(images);
 
     /* 3. Kiểm tra query tài nguyên không tồn tại trả về FALSE để logic fallback hoạt động */
     ok = g_resources_get_info("/org/pricegame/images/does_not_exist.svg",

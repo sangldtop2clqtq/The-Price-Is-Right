@@ -8,8 +8,39 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / ".local"
-DATA = LOCAL / "postgres"
-SOCKETS = LOCAL / "socket"
+
+
+def _resolve_paths():
+    local = LOCAL
+    data = local / "postgres"
+    sockets = local / "socket"
+    safe = True
+    try:
+        local.mkdir(parents=True, exist_ok=True)
+        test_dir = local / ".perm_check"
+        test_dir.mkdir(exist_ok=True)
+        test_dir.chmod(0o700)
+        mode = test_dir.stat().st_mode & 0o777
+        test_dir.rmdir()
+        if mode != 0o700:
+            safe = False
+    except Exception:
+        safe = False
+
+    if not safe:
+        fallback_base = Path.home() / ".local" / "share" / "the-price-is-right"
+        data = fallback_base / "postgres"
+        sockets = fallback_base / "socket"
+
+    if "PR_PG_DATA" in os.environ:
+        data = Path(os.environ["PR_PG_DATA"])
+    if "PR_PG_SOCKETS" in os.environ:
+        sockets = Path(os.environ["PR_PG_SOCKETS"])
+
+    return local, data, sockets
+
+
+LOCAL, DATA, SOCKETS = _resolve_paths()
 DEFAULT_URL = "hostaddr=127.0.0.1 port=55432 dbname=price_game user=price_game connect_timeout=5"
 
 
@@ -70,7 +101,8 @@ def main():
         subprocess.run(command, check=True)
         return
     LOCAL.mkdir(exist_ok=True)
-    SOCKETS.mkdir(exist_ok=True)
+    DATA.parent.mkdir(parents=True, exist_ok=True)
+    SOCKETS.mkdir(parents=True, exist_ok=True)
     if not (DATA / "PG_VERSION").exists():
         subprocess.run([pg_binary("initdb"), "-D", str(DATA), "-U", "price_game",
                         "--auth=trust", "--encoding=UTF8", "--locale=C"], check=True,

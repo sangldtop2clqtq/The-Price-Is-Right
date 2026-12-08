@@ -207,10 +207,11 @@ void pr_app_refresh_game_view(pr_app *app) {
 
         if (app->lbl_game_ack_status) {
             if (app->state.has_acked_guess) {
-                char ack_buf[128], vnd_buf[64];
+                char vnd_buf[64];
                 pr_format_vnd(app->state.acked_guess_amount, vnd_buf, sizeof(vnd_buf));
-                snprintf(ack_buf, sizeof(ack_buf), "Máy chủ đã ghi nhận giá: %s (Có thể sửa trước 00:00)", vnd_buf);
-                gtk_label_set_text(GTK_LABEL(app->lbl_game_ack_status), ack_buf);
+                char *ack = g_strdup_printf("Máy chủ đã ghi nhận giá: %s (Có thể sửa trước 00:00)", vnd_buf);
+                gtk_label_set_text(GTK_LABEL(app->lbl_game_ack_status), ack);
+                g_free(ack);
             } else {
                 gtk_label_set_text(GTK_LABEL(app->lbl_game_ack_status), "Chưa nộp dự đoán giá cho vòng này.");
             }

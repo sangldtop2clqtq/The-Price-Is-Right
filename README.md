@@ -131,6 +131,7 @@ make run-gui
 ```
 
 GUI hiện tự kết nối tới **127.0.0.1:6666**. Chạy lệnh trên ở nhiều terminal để mở nhiều cửa sổ độc lập; mỗi người chơi cần một tài khoản riêng.
+Trong WSL, `make run-gui` tự dùng bộ dựng hình phần mềm và X11 để tránh tình trạng tiến trình GTK bị kẹt ở driver đồ họa mà không mở cửa sổ.
 
 Hoặc dùng CLI:
 
@@ -140,13 +141,23 @@ Hoặc dùng CLI:
 
 ### 4. Dừng ứng dụng
 
-Đóng cửa sổ GUI hoặc nhập quit trong CLI. Dừng server bằng Ctrl+C tại terminal server. Khi không cần DB nữa:
+Nếu chỉ muốn đóng client, bấm dấu X trên từng cửa sổ GUI hoặc nhập `quit` trong CLI. Server và PostgreSQL vẫn chạy để có thể mở client lại.
+
+Để tắt toàn bộ project, đóng các cửa sổ GUI, nhấn Ctrl+C ở terminal chạy `make run-server`, rồi chạy trong thư mục project:
 
 ```sh
 make db-stop
 ```
 
-db-stop giữ dữ liệu. make clean chỉ xóa build/, không xóa .local/.
+Nếu terminal WSL bị kẹt hoặc dấu X không đóng hết các tiến trình, mở một terminal WSL khác trong thư mục project và chạy lần lượt:
+
+```sh
+pkill -KILL -x pr_gui
+pkill -TERM -x pr_server
+make db-stop
+```
+
+`pkill -KILL -x pr_gui` buộc đóng mọi GUI đang chạy trên cùng tài khoản WSL. Đóng khi trận đang diễn ra có thể khiến trận bị hủy. `make db-stop` dừng PostgreSQL nhưng giữ dữ liệu để dùng tiếp ở lần `make db-start` sau. Dòng `[pr_gui] <defunct>` trong `ps` là tiến trình đã thoát, đang chờ tiến trình cha thu dọn. `make clean` chỉ xóa `build/`, không xóa `.local/`.
 
 ## Chơi thử
 

@@ -3,7 +3,33 @@
 #include "ui/common.h"
 #include "ui/room.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+static int compare_final_ranks(const void *left, const void *right) {
+    const pr_ranking *a = left;
+    const pr_ranking *b = right;
+    if (a->rank != b->rank) return (int)a->rank - (int)b->rank;
+    return (a->user_id > b->user_id) - (a->user_id < b->user_id);
+}
+
+static int compare_round_totals(const void *left, const void *right) {
+    const pr_score_view *a = left;
+    const pr_score_view *b = right;
+    if (a->total != b->total) return (int)b->total - (int)a->total;
+    return (a->user_id > b->user_id) - (a->user_id < b->user_id);
+}
+
+static GtkWidget *build_rank_label(unsigned rank) {
+    const char *labels[] = {"Nhất", "Nhì", "Ba", "Tư"};
+    GtkWidget *label = gtk_label_new(rank >= 1 && rank <= G_N_ELEMENTS(labels) ? labels[rank - 1] : "");
+    gtk_widget_set_size_request(label, 60, -1);
+    gtk_widget_set_halign(label, GTK_ALIGN_START);
+    if (rank == 1) gtk_widget_add_css_class(label, "rank-gold");
+    else if (rank == 2) gtk_widget_add_css_class(label, "rank-silver");
+    else if (rank == 3) gtk_widget_add_css_class(label, "rank-bronze");
+    return label;
+}
 
 void pr_app_refresh_result_view(pr_app *app) {
     if (!app || !app->box_result_table) return;
@@ -46,7 +72,8 @@ void pr_app_refresh_result_view(pr_app *app) {
                 gtk_label_set_text(GTK_LABEL(app->lbl_result_title), "TỔNG KẾT TRẬN ĐẤU - 5 VÒNG HOÀN TẤT");
             }
             if (app->lbl_result_actual_price) {
-                if (app->state.has_round_result) {
+                if (app->state.has_round_result && app->state.last_round_result.match_id == gov->match_id &&
+                    app->state.last_round_result.round_no == PR_ROUNDS) {
                     char pr_buf[64], actual_text[128];
                     pr_format_vnd(app->state.last_round_result.actual_total, pr_buf, sizeof(pr_buf));
                     snprintf(actual_text, sizeof(actual_text), "GIÁ THẬT VÒNG 5: %s", pr_buf);
@@ -61,7 +88,7 @@ void pr_app_refresh_result_view(pr_app *app) {
             gtk_widget_add_css_class(header_row, "table-header");
 
             GtkWidget *h_rank = gtk_label_new("Thứ hạng");
-            gtk_widget_set_size_request(h_rank, 110, -1);
+            gtk_widget_set_size_request(h_rank, 60, -1);
             gtk_widget_set_halign(h_rank, GTK_ALIGN_START);
 
             GtkWidget *h_name = gtk_label_new("Người chơi");
@@ -77,23 +104,17 @@ void pr_app_refresh_result_view(pr_app *app) {
             gtk_box_append(GTK_BOX(header_row), h_total);
             gtk_box_append(GTK_BOX(app->box_result_table), header_row);
 
-            for (size_t i = 0; i < gov->count && i < PR_MAX_PLAYERS; ++i) {
-                pr_ranking *rk = &gov->rankings[i];
-                if (rk->user_id == 0) continue;
+            pr_ranking rankings[PR_MAX_PLAYERS];
+            size_t count = MIN(gov->count, PR_MAX_PLAYERS);
+            memcpy(rankings, gov->rankings, count * sizeof(rankings[0]));
+            qsort(rankings, count, sizeof(rankings[0]), compare_final_ranks);
+            for (size_t i = 0; i < count; ++i) {
+                const pr_ranking *rk = &rankings[i];
 
                 GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
                 gtk_widget_add_css_class(row, "table-row");
 
-                const char *medal = (rk->rank == 1) ? "🥇 VÔ ĐỊCH" :
-                                    (rk->rank == 2) ? "🥈 Á QUÂN" :
-                                    (rk->rank == 3) ? "🥉 HẠNG BA" : "4 HẠNG 4";
-
-                GtkWidget *lbl_rank = gtk_label_new(medal);
-                gtk_widget_set_size_request(lbl_rank, 110, -1);
-                gtk_widget_set_halign(lbl_rank, GTK_ALIGN_START);
-                if (rk->rank == 1) gtk_widget_add_css_class(lbl_rank, "rank-gold");
-                else if (rk->rank == 2) gtk_widget_add_css_class(lbl_rank, "rank-silver");
-                else if (rk->rank == 3) gtk_widget_add_css_class(lbl_rank, "rank-bronze");
+                GtkWidget *lbl_rank = build_rank_label(rk->rank);
 
                 const char *pname = pr_ui_player_name(app, rk->user_id);
                 char name_buf[128];
@@ -198,20 +219,19 @@ void pr_app_refresh_result_view(pr_app *app) {
         gtk_box_append(GTK_BOX(header_row), h_total);
         gtk_box_append(GTK_BOX(app->box_result_table), header_row);
 
-        for (size_t i = 0; i < rv->count && i < PR_MAX_PLAYERS; ++i) {
-            pr_score_view *sv = &rv->scores[i];
-            if (sv->user_id == 0) continue;
+        pr_score_view scores[PR_MAX_PLAYERS];
+        size_t count = MIN(rv->count, PR_MAX_PLAYERS);
+        memcpy(scores, rv->scores, count * sizeof(scores[0]));
+        qsort(scores, count, sizeof(scores[0]), compare_round_totals);
+        unsigned rank = 1;
+        for (size_t i = 0; i < count; ++i) {
+            const pr_score_view *sv = &scores[i];
+            if (i > 0 && sv->total < scores[i - 1].total) rank = (unsigned)i + 1;
 
             GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
             gtk_widget_add_css_class(row, "table-row");
 
-            const char *medal = (i == 0) ? "🥇" : (i == 1) ? "🥈" : (i == 2) ? "🥉" : "4";
-            GtkWidget *lbl_rank = gtk_label_new(medal);
-            gtk_widget_set_size_request(lbl_rank, 60, -1);
-            gtk_widget_set_halign(lbl_rank, GTK_ALIGN_START);
-            if (i == 0) gtk_widget_add_css_class(lbl_rank, "rank-gold");
-            else if (i == 1) gtk_widget_add_css_class(lbl_rank, "rank-silver");
-            else if (i == 2) gtk_widget_add_css_class(lbl_rank, "rank-bronze");
+            GtkWidget *lbl_rank = build_rank_label(rank);
 
             const char *pname = pr_ui_player_name(app, sv->user_id);
             char name_buf[128];
@@ -237,13 +257,13 @@ void pr_app_refresh_result_view(pr_app *app) {
             gtk_widget_set_halign(lbl_guess, GTK_ALIGN_END);
 
             char score_buf[64];
-            snprintf(score_buf, sizeof(score_buf), "+%u đ", sv->score);
+            snprintf(score_buf, sizeof(score_buf), "+%u", sv->score);
             GtkWidget *lbl_sc = gtk_label_new(score_buf);
             gtk_widget_set_size_request(lbl_sc, 100, -1);
             gtk_widget_set_halign(lbl_sc, GTK_ALIGN_END);
 
             char total_buf[64];
-            snprintf(total_buf, sizeof(total_buf), "%u đ", sv->total);
+            snprintf(total_buf, sizeof(total_buf), "%u", sv->total);
             GtkWidget *lbl_tot = gtk_label_new(total_buf);
             gtk_widget_set_size_request(lbl_tot, 110, -1);
             gtk_widget_set_halign(lbl_tot, GTK_ALIGN_END);
@@ -259,7 +279,7 @@ void pr_app_refresh_result_view(pr_app *app) {
         if (rv->round_no < 5) {
             if (app->lbl_result_sub_notice) {
                 gtk_label_set_text(GTK_LABEL(app->lbl_result_sub_notice),
-                    "⏳ Tự động chuyển sang vòng tiếp theo trong 5 giây...");
+                    "Tự động chuyển sang vòng tiếp theo trong 5 giây...");
             }
             if (app->lbl_result_db_status) {
                 char db_buf[64];
@@ -274,10 +294,13 @@ void pr_app_refresh_result_view(pr_app *app) {
         } else {
             if (app->lbl_result_sub_notice) {
                 gtk_label_set_text(GTK_LABEL(app->lbl_result_sub_notice),
-                    "⏳ Đã hoàn tất 5 vòng thi đấu! Đang đợi máy chủ tổng kết kết quả chung cuộc...");
+                    "Đã hoàn tất 5 vòng thi đấu. Đang đợi máy chủ tổng kết kết quả chung cuộc...");
             }
             if (app->lbl_result_db_status) {
-                gtk_label_set_text(GTK_LABEL(app->lbl_result_db_status), "Đang lưu kết quả...");
+                const char *status = app->state.save_status == 2
+                    ? "Chưa nhận được xác nhận lưu kết quả"
+                    : "Đang lưu kết quả...";
+                gtk_label_set_text(GTK_LABEL(app->lbl_result_db_status), status);
             }
             if (app->btn_result_return_room) gtk_widget_set_visible(app->btn_result_return_room, TRUE);
             if (app->btn_result_return_lobby) gtk_widget_set_visible(app->btn_result_return_lobby, TRUE);
@@ -363,11 +386,11 @@ GtkWidget *pr_ui_build_result_page(pr_app *app) {
     gtk_widget_add_css_class(app->lbl_result_db_status, "badge-connected");
     gtk_widget_set_hexpand(app->lbl_result_db_status, TRUE);
 
-    app->btn_result_return_room = gtk_button_new_with_label("🚪 Về phòng chờ chơi tiếp");
+    app->btn_result_return_room = gtk_button_new_with_label("Về phòng chờ chơi tiếp");
     gtk_widget_add_css_class(app->btn_result_return_room, "btn-primary");
     g_signal_connect(app->btn_result_return_room, "clicked", G_CALLBACK(on_result_return_room_clicked), app);
 
-    app->btn_result_return_lobby = gtk_button_new_with_label("🏠 Về sảnh chính");
+    app->btn_result_return_lobby = gtk_button_new_with_label("Về sảnh chính");
     gtk_widget_add_css_class(app->btn_result_return_lobby, "btn-secondary");
     g_signal_connect(app->btn_result_return_lobby, "clicked", G_CALLBACK(on_result_return_lobby_clicked), app);
 
