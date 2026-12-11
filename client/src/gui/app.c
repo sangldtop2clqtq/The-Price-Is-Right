@@ -142,8 +142,8 @@ pr_app *pr_app_create(GtkApplication *gtk_app) {
     app->state.conn_status = PR_CONN_IDLE;
     pr_app_update_conn_badge(app);
 
-    /* Tự động kết nối ngầm tới máy chủ TCP 127.0.0.1:6666 */
-    pr_app_connect(app, "127.0.0.1", 6666);
+    /* Tự động kết nối ngầm tới máy chủ TCP 100.103.205.67:6666 */
+    pr_app_connect(app, "100.103.205.67", 6666);
 
     /* Mặc định ở màn hình đăng nhập */
     gtk_stack_set_visible_child_name(app->stack, "connect");

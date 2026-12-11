@@ -6,7 +6,7 @@ void pr_ui_state_init(pr_ui_state *s) {
     if (!s) return;
     memset(s, 0, sizeof(*s));
     s->conn_status = PR_CONN_IDLE;
-    snprintf(s->server_ip, sizeof(s->server_ip), "127.0.0.1");
+    snprintf(s->server_ip, sizeof(s->server_ip), "100.103.205.67");
     s->server_port = 6666;
     s->current_screen = PR_SCREEN_CONNECT;
     s->previous_screen = PR_SCREEN_CONNECT;

@@ -217,12 +217,11 @@ static void on_room_leave_clicked(GtkButton *btn, gpointer user_data) {
     pr_app_do_room_leave(app);
 }
 
-static void on_room_invite_btn_clicked(GtkButton *btn, gpointer user_data) {
-    (void)btn;
+static void on_room_invite_visible_changed(GtkWidget *popover, GParamSpec *pspec, gpointer user_data) {
+    (void)pspec;
     pr_app *app = (pr_app *)user_data;
-    if (app && app->popover_online_players) {
+    if (app && gtk_widget_get_visible(popover)) {
         pr_app_do_list_players(app, 0);
-        gtk_popover_popup(GTK_POPOVER(app->popover_online_players));
     }
 }
 
@@ -305,12 +304,13 @@ GtkWidget *pr_ui_build_room_page(pr_app *app) {
     gtk_widget_add_css_class(app->btn_room_start, "btn-action-start");
     g_signal_connect(app->btn_room_start, "clicked", G_CALLBACK(on_room_start_clicked), app);
 
-    GtkWidget *btn_invite = gtk_button_new_with_label("Mời người online");
+    GtkWidget *btn_invite = gtk_menu_button_new();
+    gtk_menu_button_set_label(GTK_MENU_BUTTON(btn_invite), "Mời người online");
     gtk_widget_add_css_class(btn_invite, "btn-secondary");
 
     /* Popover danh sách online */
     GtkWidget *popover = gtk_popover_new();
-    gtk_widget_set_parent(popover, btn_invite);
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn_invite), popover);
     GtkWidget *pop_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_set_margin_start(pop_box, 14);
     gtk_widget_set_margin_end(pop_box, 14);
@@ -332,7 +332,7 @@ GtkWidget *pr_ui_build_room_page(pr_app *app) {
     gtk_popover_set_child(GTK_POPOVER(popover), pop_box);
     app->popover_online_players = popover;
 
-    g_signal_connect(btn_invite, "clicked", G_CALLBACK(on_room_invite_btn_clicked), app);
+    g_signal_connect(popover, "notify::visible", G_CALLBACK(on_room_invite_visible_changed), app);
 
     app->btn_room_leave = gtk_button_new_with_label("🚪 Rời phòng");
     gtk_widget_add_css_class(app->btn_room_leave, "btn-danger");

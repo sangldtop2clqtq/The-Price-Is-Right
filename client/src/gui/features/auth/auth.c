@@ -38,14 +38,14 @@ void pr_app_do_auth_submit(pr_app *app) {
 
     if (app->state.conn_status != PR_CONN_CONNECTED || app->state.net.fd < 0) {
         if (app->state.conn_status == PR_CONN_CONNECTING) {
-            const char *msg = "Đang kết nối tới máy chủ (127.0.0.1:6666), vui lòng thử lại sau giây lát...";
+            const char *msg = "Đang kết nối tới máy chủ (100.103.205.67:6666), vui lòng thử lại sau giây lát...";
             if (app->lbl_auth_error) gtk_label_set_text(GTK_LABEL(app->lbl_auth_error), msg);
             pr_app_show_notification(app, msg, "info");
             return;
         }
-        /* Tự động kích hoạt kết nối lại tới máy chủ 127.0.0.1:6666 */
-        pr_app_connect(app, "127.0.0.1", 6666);
-        const char *err = "Chưa kết nối được tới máy chủ (127.0.0.1:6666). Đang tự động kết nối lại...";
+        /* Tự động kích hoạt kết nối lại tới máy chủ 100.103.205.67:6666 */
+        pr_app_connect(app, "100.103.205.67", 6666);
+        const char *err = "Chưa kết nối được tới máy chủ (100.103.205.67:6666). Đang tự động kết nối lại...";
         if (app->lbl_auth_error) gtk_label_set_text(GTK_LABEL(app->lbl_auth_error), err);
         pr_app_show_notification(app, err, "error");
         return;
@@ -138,7 +138,7 @@ GtkWidget *pr_ui_build_auth_page(pr_app *app) {
     gtk_widget_set_margin_top(center_box, 40);
     gtk_widget_set_margin_bottom(center_box, 40);
 
-    /* Bỏ thẻ cấu hình TCP trên UI, kết nối trực tiếp ngầm với server 127.0.0.1:6666 */
+    /* Bỏ thẻ cấu hình TCP trên UI, kết nối trực tiếp ngầm với server 100.103.205.67:6666 */
     app->entry_server_ip = NULL;
     app->entry_server_port = NULL;
     app->btn_connect = NULL;
